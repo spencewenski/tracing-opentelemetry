@@ -8,8 +8,9 @@ use opentelemetry_semantic_conventions::{
     attribute::{DEPLOYMENT_ENVIRONMENT_NAME, SERVICE_VERSION},
     SCHEMA_URL,
 };
+use tracing::Span;
 use tracing_core::Level;
-use tracing_opentelemetry::{MetricsLayer, OpenTelemetryLayer};
+use tracing_opentelemetry::{MetricsLayer, OpenTelemetryLayer, OpenTelemetrySpanExt};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 // Create a Resource that captures information about the entity for which telemetry is recorded.
@@ -122,6 +123,32 @@ async fn main() {
     let _guard = init_tracing_subscriber();
 
     foo().await;
+
+    let span = tracing::info_span!("HTTP", otel.name = "GET");
+
+    span.in_scope(|| {
+        Span::current().record("otel.name", "GET /pathA");
+        tracing::info!("/pathA event");
+    });
+
+    span.in_scope(|| {
+    Span::current().set_attribute("otel.name", "GET /pathB");
+        tracing::info!("/pathB event");
+
+    });
+
+    let span = tracing::info_span!("HTTP", otel.name = tracing::field::Empty);
+
+    span.in_scope(|| {
+        Span::current().record("otel.name", "GET /pathA");
+        tracing::info!("/pathA event");
+    });
+
+    span.in_scope(|| {
+    Span::current().set_attribute("otel.name", "GET /pathB");
+        tracing::info!("/pathB event");
+
+    });
 }
 
 #[tracing::instrument]
